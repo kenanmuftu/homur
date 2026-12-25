@@ -1,0 +1,44 @@
+name: Homur'u derle
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ipa:
+    runs-on: xcode-27
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Derle (imzasız)
+        run: |
+          set -o pipefail
+          xcodebuild -version
+          xcodebuild build \
+            -project Homur.xcodeproj \
+            -scheme Homur \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: IPA paketle
+        run: |
+          app=build/Build/Products/Release-iphoneos/Homur.app
+          test -n "$(find "$app" -name index.html)" || { echo "::error::index.html pakete girmemiş"; exit 1; }
+          mkdir Payload
+          cp -R "$app" Payload/
+          zip -qry Homur.ipa Payload
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Homur-ipa
+          path: Homur.ipa
+          if-no-files-found: error

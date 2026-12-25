@@ -1,0 +1,54 @@
+# Homur
+
+iPhone'un içinde yaşayan huysuz robot. Bu ilk sürüm bir deneme: uygulama telefona yükleniyor mu, ön kamera ile LiDAR aynı anda çalışıyor mu?
+
+## Ne var
+
+- `Homur/Web/index.html`: Homur'un yüzü, replikleri ve ayarları. En çok burası değişecek.
+- `Homur/Senses.swift`: arka kamera, LiDAR ve ön kamerayla yüz takibi (ARKit).
+- `Homur/FaceController.swift`: yüzü gösterir, sensörlerle konuşturur.
+- `Homur/Voice.swift`: telefonun hazır Türkçe sesi.
+- `.github/workflows/build.yml`: GitHub'da derler, `Homur.ipa` üretir.
+
+## 1. Derle
+
+1. Bu dosyaları herkese açık bir GitHub deposunun `main` dalına koy. `.github` klasörü gizli görünür, onu unutma.
+2. Depoda **Actions > Homur'u derle** sayfasını aç. Kendiliğinden başlamadıysa **Run workflow** de.
+3. Yeşil olunca sayfanın altından **Homur-ipa** dosyasını indir, zip ise aç. İçinden `Homur.ipa` çıkar.
+
+## 2. Telefona yükle (bilgisayar ve kablo gerekir)
+
+1. Sideloadly'yi sideloadly.io adresinden kur.
+2. iPhone'u kabloyla bağla, "Bu bilgisayara güven" de.
+3. `Homur.ipa` dosyasını Sideloadly'ye sürükle, Apple hesabını yaz, başlat. Ana hesabın yerine ayrı bir Apple hesabı kullan.
+4. Telefonda **Ayarlar > Genel > VPN ve Aygıt Yönetimi** içinden hesaba güven.
+5. iOS isterse **Ayarlar > Gizlilik ve Güvenlik > Geliştirici Modu**'nu aç, telefon yeniden başlar.
+
+Ücretsiz hesapla uygulama 7 gün çalışır, sonra yeniden imzalamak gerekir.
+
+## 3. Dene
+
+Uygulamayı aç, kamera iznini ver, **Sensörler**'e dokun:
+
+| Satır | Beklenen |
+| --- | --- |
+| Yüzün (ön kamera) | Telefona bakınca santim olarak uzaklığın |
+| Karşısı (LiDAR) | Telefonun arkasındaki duvara uzaklık |
+| Oda haritası | Gezdikçe artan parça sayısı |
+
+Üçü birden sayı gösteriyorsa iki kamera birlikte çalışıyor demektir.
+
+## Yüzü yeniden yüklemeden değiştirmek
+
+Mac ve iPhone aynı Wi-Fi'dayken:
+
+```
+cd Homur/Web
+python3 -m http.server 8000
+```
+
+Uygulamada **Sensörler** içine `mac-adın.local:8000` yaz, **Yükle** de. Değişiklikten sonra **Yenile** yeter.
+
+## Not
+
+Depo herkese açık. Claude API anahtarını hiçbir dosyaya yazma, sırası gelince uygulamanın içinden girilip Keychain'de saklanacak.
