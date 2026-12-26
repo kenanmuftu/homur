@@ -23,7 +23,8 @@ body.sleep :focus-visible{outline-color:#fff3e2}
 <style>
 header{display:flex;align-items:center;gap:8px;padding:max(12px,env(safe-area-inset-top)) 16px 0}
 h1{font-size:24px;line-height:1.05;margin:0 auto 0 0}
-#line{margin:0;padding:10px 20px 0;min-height:104px;display:grid;place-items:center;text-align:center;font-weight:700;font-size:clamp(25px,7vw,38px);line-height:1.12;text-wrap:balance}
+#line{overflow:hidden;margin:0;padding:10px 20px 0;min-height:104px;display:grid;place-items:center;text-align:center;font-weight:700;font-size:clamp(25px,7vw,38px);line-height:1.12;text-wrap:balance}
+#line.long{font-size:clamp(19px,5vw,26px);line-height:1.2}
 #stage{flex:1;min-height:0;width:100%;display:block;touch-action:none;cursor:pointer}
 </style>
 <header>
@@ -49,6 +50,7 @@ footer{padding:0 0 max(14px,env(safe-area-inset-bottom))}
 #sens h2{font-size:20px;line-height:1.1;margin:0 0 8px}
 #sens dl{display:grid;grid-template-columns:auto 1fr;gap:2px 16px;margin:0 0 10px}
 #sens dd{margin:0;font-weight:700;text-align:right;font-variant-numeric:tabular-nums}
+#sens{max-height:calc(100% - 28px - env(safe-area-inset-top));overflow-y:auto}#kb{margin-bottom:8px}#sens label:has(#g){display:flex;align-items:center;gap:12px;margin-bottom:6px}#sens #g{flex:1;padding:0;border:0;margin:0;background:none;accent-color:#3b120a}#tk{background:#3b120a;color:#fff3e2;font-weight:700}body.sleep #tk{background:#f4865a;color:#3b120a}
 #sens p{margin:0 0 10px;font-size:15px}#sens p:empty{display:none}
 #sens input{font:inherit;font-size:16px;width:100%;min-height:44px;border:2px solid #3b120a;border-radius:14px;background:#fff;color:#3b120a;padding:4px 12px;margin:4px 0 10px;-webkit-user-select:text;user-select:text}
 #sens div{display:flex;flex-wrap:wrap;gap:8px}#sens button{background:#3b120a;color:#fff3e2}
@@ -60,9 +62,13 @@ body.sleep input[type=range]{accent-color:#fff3e2}
 </style>
 <footer>
   <div id="acts" aria-label="Durumları dene"></div>
-  <div class="row"><label for="g">Huysuzluk <input id="g" type="range" min="0" max="10" value="6"></label><button id="sb" hidden>Sensörler</button></div>
+  <div class="row"><label for="g">Huysuzluk <input id="g" type="range" min="0" max="10" value="6"></label><button id="sb" hidden>Ayarlar</button><button id="tk" hidden>Konuş</button></div>
 </footer>
-<section id="sens" aria-label="Sensörler" hidden>
+<section id="sens" aria-label="Ayarlar" hidden>
+  <h2>Beyin</h2>
+  <dl><dt>Claude anahtarı</dt><dd id="k1">–</dd><dt>Bu ay harcanan</dt><dd id="k2">–</dd></dl>
+  <p id="k3"></p>
+  <div id="kb"><button id="ky">Anahtarı gir</button><button id="wk" aria-pressed="false">Adını dinle: kapalı</button></div>
   <h2>Sensörler</h2>
   <dl><dt>Yüzün (ön kamera)</dt><dd id="s1">–</dd><dt>Karşısı (LiDAR)</dt><dd id="s2">–</dd><dt>En yakın şey</dt><dd id="s3">–</dd><dt>Oda haritası</dt><dd id="s4">–</dd><dt>Takip</dt><dd id="s5">–</dd></dl>
   <p id="s6"></p>
@@ -102,14 +108,16 @@ const ink='#3b120a';
 $('face').innerHTML=[-1,1].map((s,i)=>`<g clip-path="url(#c${i})"><ellipse cx="${s*86}" cy="0" rx="72" ry="82" fill="#fff3e2"/><g id="p${i}"><circle r="33" fill="${ink}"/><circle cx="-11" cy="-12" r="9" fill="#fff3e2"/><circle cx="12" cy="11" r="4" fill="#fff3e2" opacity=".7"/></g><path id="u${i}" stroke="${ink}" stroke-width="8" style="fill:var(--lid)"/><path id="d${i}" stroke="${ink}" stroke-width="6" style="fill:var(--lid)"/></g><ellipse cx="${s*86}" cy="0" rx="72" ry="82" fill="none" stroke="${ink}" stroke-width="8"/><rect id="b${i}" x="-62" y="-13" width="124" height="26" rx="13" fill="${ink}"/>`).join('')+`<path id="mo" stroke="${ink}" stroke-width="9" stroke-linecap="round" fill="${ink}"/>`;
 
 const app=window.webkit?.messageHandlers?.homur, post=m=>app?.postMessage(m);
-let faceT=-1e9,faceAt=null,armed=true;
+let faceT=-1e9,faceAt=null,armed=true,busy='';
 let mood='sleep',until=0,look=[0,0],idle=[0,0],nextIdle=0,held=false,last=performance.now(),nextBlink=last+2500,blink=0,wink=[0,0],talk=0,shake=0,pokes=[],pet=0,saidBored=false,g=6,sound=true,prev={};
 const c={lid:1,tilt:0,low:0,b0:-86,b1:-86,ba:-3,p:1,m:0,x:0,y:0,o:0};
 
 const pick=k=>{let a=L[k],n;do n=Math.random()*a.length|0;while(a.length>1&&n===prev[k]);prev[k]=n;return a[n]};
 const voice=()=>speechSynthesis.getVoices().find(v=>/^tr/i.test(v.lang));
-const say=k=>{
- const t=pick(k);$('line').textContent=t;talk=performance.now()+(k==='sleep'?0:t.length*62);
+let hold=0;
+const say=k=>{if(!busy&&performance.now()>hold)utter(pick(k),k)};
+const utter=(t,k)=>{
+ $('line').textContent=t;$('line').classList.toggle('long',t.length>70);talk=performance.now()+(k==='sleep'?0:t.length*62);
  if(app){if(sound&&k!=='sleep')post({say:t.replace(/—/g,'')});else post({hush:1});return}
  try{speechSynthesis.cancel();const all=speechSynthesis.getVoices(),v=voice();
   if(sound&&k!=='sleep'&&(v||!all.length)){const u=new SpeechSynthesisUtterance(t.replace(/—/g,''));u.lang='tr-TR';if(v)u.voice=v;u.pitch=.55;u.rate=1.08;speechSynthesis.speak(u)}}catch(e){}
@@ -119,6 +127,7 @@ const react=(m,k,ms=3200)=>{last=performance.now();saidBored=false;set(m,ms);say
 const sleep=()=>{set('sleep');say('sleep')};
 const wake=()=>{react('startled','wake',900);shake=1};
 const poke=eye=>{
+ if(busy)return;
  if(mood==='sleep')return wake();
  const t=performance.now();pokes=pokes.filter(x=>t-x<5000);pokes.push(t);shake=1;
  if(eye>=0){wink[eye]=t+1300;return react('annoyed','eye')}
@@ -158,6 +167,7 @@ S.addEventListener('pointerup',up);S.addEventListener('pointercancel',up);
 const mix=(a,b,k)=>a+(b-a)*k;
 const frame=t=>{
  if(until&&t>until&&mood!=='sleep')set('grumpy');
+ if(busy)last=t;
  const seen=t-faceT<600;if(seen&&mood!=='sleep')last=Math.max(last,t-20000);
  const quiet=t-last;
  if(mood!=='sleep'&&!held){
@@ -167,7 +177,7 @@ const frame=t=>{
  if(!held&&t>nextIdle&&!still){idle=mood==='bored'?[Math.random()*1.4-.7,-.6]:[Math.random()*1.2-.6,Math.random()*.7-.3];nextIdle=t+900+Math.random()*2400}
  if(t>nextBlink){blink=t+130;nextBlink=t+2200+Math.random()*3600}
  const q=M[mood],k=still?1:.2,gr=.35+g*.11,sour=v=>v>0?v*gr:v;
- const tgt=held?look:seen&&mood!=='sleep'?faceAt:quiet<1600?look:mood==='shy'?[.8,.35]:idle;
+ const tgt=busy==='thinking'?[.55,-.85]:held?look:seen&&mood!=='sleep'?faceAt:quiet<1600?look:mood==='shy'?[.8,.35]:idle;
  c.lid=mix(c.lid,q.lid,k);c.tilt=mix(c.tilt,sour(q.tilt),k);c.low=mix(c.low,q.low,k);c.b0=mix(c.b0,q.by[0],k);c.b1=mix(c.b1,q.by[1],k);
  c.ba=mix(c.ba,sour(q.ba),k);c.p=mix(c.p,q.p,k);c.m=mix(c.m,q.m<0?q.m*gr:q.m,k);
  c.x=mix(c.x,tgt[0],still?1:.24);c.y=mix(c.y,tgt[1],still?1:.24);
@@ -187,16 +197,36 @@ const frame=t=>{
 };
 
 // iOS uygulaması saniyede ~15 kez burayı çağırır. Alanlar: Senses.swift içindeki SenseReport.
+let waking=false;
 const cm=v=>v==null?'–':Math.round(v*100)+' cm';
-window.homur={sense(r){
+window.homur={
+// s: idle, waiting (adını bekliyor), listening, thinking
+state(o){
+ const was=busy;busy=o.s==='listening'||o.s==='thinking'?o.s:'';
+ $('tk').textContent=busy==='listening'?'Vazgeç':busy?'Düşünüyor':'Konuş';$('tk').disabled=busy==='thinking';
+ if(busy){
+  if(was!==busy)set('curious');
+  $('line').textContent=busy==='listening'?(o.text||'Dinliyorum…'):o.photo?'Dur, bakıyorum…':'Hmm…';
+ }else if(was==='listening'){set('grumpy');$('line').textContent=''}
+},
+reply(o){
+ busy='';$('tk').textContent='Konuş';$('tk').disabled=false;
+ last=performance.now();saidBored=false;set(M[o.mood]&&o.mood!=='sleep'?o.mood:'grumpy',Math.max(3500,o.say.length*75));utter(o.say,'reply');hold=performance.now()+o.say.length*75;
+},
+config(o){
+ $('k1').textContent=o.key?'kayıtlı':'yok';$('ky').textContent=o.key?'Anahtarı değiştir':'Anahtarı gir';
+ $('k2').textContent='≈ '+o.spent.toFixed(2).replace('.',',')+' / '+o.limit+' $';$('k3').textContent=o.note||'';
+ waking=!!o.wake;$('wk').textContent='Adını dinle: '+(waking?'açık':'kapalı');$('wk').setAttribute('aria-pressed',waking);
+},
+sense(r){
  const t=performance.now();
  if(r.face){
   const back=t-faceT>8000;faceT=t;faceAt=[r.face.x,r.face.y];
-  if(back){if(mood==='sleep')wake();else react('curious','seen',3800)}
+  if(back&&!busy){if(mood==='sleep')wake();else react('curious','seen',3800)}
  }
  if(r.near!=null){
   if(r.near>.4)armed=true;
-  else if(r.near<.22&&armed&&mood!=='sleep'){armed=false;shake=1;react('startled','wall',1800)}
+  else if(r.near<.22&&armed&&!busy&&mood!=='sleep'){armed=false;shake=1;react('startled','wall',1800)}
  }
  if($('sens').hidden)return;
  $('s1').textContent=r.face?cm(r.face.d):r.faceSupported?'görmüyorum':'desteklenmiyor';
@@ -206,8 +236,11 @@ window.homur={sense(r){
  $('s5').textContent=r.tracking||'–';
  $('s6').textContent=r.note||'';
 }};
-if(app){$('sb').hidden=false;try{$('live').value=localStorage.getItem('homur-live')||''}catch(e){}}
+if(app){$('sb').hidden=$('tk').hidden=false;$('sb').parentNode.style.justifyContent='flex-end';$('kb').after($('g').parentNode);try{$('live').value=localStorage.getItem('homur-live')||''}catch(e){}}
 $('sb').addEventListener('click',()=>{$('sens').hidden=false});
+$('tk').addEventListener('click',()=>post({talk:1}));
+$('ky').addEventListener('click',()=>post({key:1}));
+$('wk').addEventListener('click',()=>post({wake:!waking}));
 $('cl').addEventListener('click',()=>{$('sens').hidden=true});
 $('rl').addEventListener('click',()=>post({reload:1}));
 $('pk').addEventListener('click',()=>post({live:''}));

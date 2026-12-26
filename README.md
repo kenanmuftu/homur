@@ -28,7 +28,7 @@ iPhone'un içinde yaşayan huysuz robot. Bu ilk sürüm bir deneme: uygulama tel
 
 ## 3. Dene
 
-Uygulamayı aç, kamera iznini ver, **Sensörler**'e dokun:
+Uygulamayı aç, kamera iznini ver, **Ayarlar**'a dokun:
 
 | Satır | Beklenen |
 | --- | --- |
@@ -37,6 +37,18 @@ Uygulamayı aç, kamera iznini ver, **Sensörler**'e dokun:
 | Oda haritası | Gezdikçe artan parça sayısı |
 
 Üçü birden sayı gösteriyorsa iki kamera birlikte çalışıyor demektir.
+
+## 4. Beyin
+
+1. platform.claude.com adresinde bir API anahtarı üret, bakiye yükle ve aylık harcama sınırını koy.
+2. Uygulamada **Ayarlar > Anahtarı gir**. Anahtar yalnızca telefonun Keychain'inde durur.
+3. **Konuş**'a bas ve sor. İstersen **Adını dinle**'yi aç, "Homur, saat kaç?" diye seslen.
+
+Ne nereye gidiyor:
+
+- Adını beklerken ses telefonda işlenir, hiçbir yere gitmez.
+- Sorduğun soru yazı olarak Claude'a gider. Telefonda cihaz içi Türkçe tanıma yoksa Konuş düğmesindeki ses yazıya çevrilmek için Apple'a gider.
+- "Bu ne?", "ne görüyorsun?" gibi bir şey dersen arka kameradan tek kare de Claude'a gider. Kare geçmişte tutulmaz.
 
 ## Yüzü yeniden yüklemeden değiştirmek
 
@@ -47,8 +59,8 @@ cd Homur/Web
 python3 -m http.server 8000
 ```
 
-Uygulamada **Sensörler** içine `mac-adın.local:8000` yaz, **Yükle** de. Değişiklikten sonra **Yenile** yeter.
+Uygulamada **Ayarlar** > **Yüzü Mac'ten canlı yükle** kutusuna `mac-adın.local:8000` yaz, **Yükle** de. Değişiklikten sonra **Yenile** yeter.
 
 ## Not
 
-Depo herkese açık. Claude API anahtarını hiçbir dosyaya yazma, sırası gelince uygulamanın içinden girilip Keychain'de saklanacak.
+Depo herkese açık. Claude API anahtarını hiçbir dosyaya yazma.

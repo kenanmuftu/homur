@@ -164,7 +164,9 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Homur;
-				INFOPLIST_KEY_NSCameraUsageDescription = "Homur seni ve etrafını görmek için kameraları kullanır. Görüntü telefondan çıkmaz.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Homur seni ve etrafını görmek için kameraları kullanır. Sadece bu ne gibi bir şey sorduğunda tek kare Claude'a gider.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Homur sorularını duymak için mikrofonu kullanır.";
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Homur söylediklerini yazıya çevirip cevap verir.";
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Geliştirirken Homur'un yüzü Mac'inden canlı yüklenir.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -173,7 +175,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.1;
+				MARKETING_VERSION = 0.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.homurrobot.homur;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				TARGETED_DEVICE_FAMILY = 1;
@@ -189,7 +191,9 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Homur;
-				INFOPLIST_KEY_NSCameraUsageDescription = "Homur seni ve etrafını görmek için kameraları kullanır. Görüntü telefondan çıkmaz.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Homur seni ve etrafını görmek için kameraları kullanır. Sadece bu ne gibi bir şey sorduğunda tek kare Claude'a gider.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Homur sorularını duymak için mikrofonu kullanır.";
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Homur söylediklerini yazıya çevirip cevap verir.";
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Geliştirirken Homur'un yüzü Mac'inden canlı yüklenir.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -198,7 +202,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.1;
+				MARKETING_VERSION = 0.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.homurrobot.homur;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				TARGETED_DEVICE_FAMILY = 1;

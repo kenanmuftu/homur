@@ -1,4 +1,6 @@
 import ARKit
+import CoreImage
+import ImageIO
 import simd
 
 /// Sayfaya saniyede ~15 kez giden rapor. Uzaklıklar metre.
@@ -48,6 +50,17 @@ final class Senses: NSObject, ARSessionDelegate {
             config.sceneReconstruction = .mesh
         }
         session.run(config, options: [.resetTracking, .removeExistingAnchors])
+    }
+
+    /// Arka kameranın o anki tek karesi, küçültülmüş JPEG.
+    func photo() -> Data? {
+        guard let buffer = session.currentFrame?.capturedImage,
+              let color = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
+        let upright = CIImage(cvPixelBuffer: buffer).oriented(.right)
+        let scale = min(1, 1024 / max(upright.extent.width, upright.extent.height))
+        let small = upright.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
+        let quality = CIImageRepresentationOption(rawValue: kCGImageDestinationLossyCompressionQuality as String)
+        return CIContext().jpegRepresentation(of: small, colorSpace: color, options: [quality: 0.7])
     }
 
     func session(_ session: ARSession, didUpdate frame: ARFrame) {
