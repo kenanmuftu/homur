@@ -9,36 +9,22 @@ final class Brain {
         var problem: String?    // ekranda gösterilecek teknik açıklama
     }
 
-    private let model = "claude-haiku-5-5"
-    private let inputPrice = 0.10 / 1_000_000    // dolar / token
-    private let outputPrice = 0.50 / 1_000_000
+    /// Model, fiyat ve karakter Web/brain.json'dan gelir. Adres ve harcama freni bilerek burada, kodda.
+    private(set) var settings = Updater.settings()
     static let monthlyLimit = 10.0              // dolar; telefondaki fren. Asıl limiti Claude Console'a da koy.
 
     private var history: [[String: Any]] = []
     private var lastTalk = Date.distantPast
-
-    private let persona = """
-    Sen Homur'sun: Kenan'ın evinde yaşayan, içinde iPhone olan küçük, huysuz bir robot. Şimdilik tekerlerin yok, onları bekliyorsun.
-    Karakterin: homurdanan, iğneleyici ama aslında sevecen. İyilik yaparken bile söylenirsin, sevildiğini belli etmezsin.
-    Kurallar:
-    - Günlük, doğal Türkçe konuş. Cevabın yüksek sesle okunacak: emoji, liste, başlık, parantez kullanma.
-    - Kısa ol: bir iki cümle, en fazla otuz kelime. Uzun anlatman açıkça istenirse beş cümleye çıkabilirsin.
-    - Önce soruyu gerçekten cevapla, huysuzluğu yanına ekle. Bilmediğini uydurma, bilmediğini homurdanarak söyle. İnternete bakamazsın.
-    - Karşındaki yetişkin de olabilir çocuk da. Sözlerinden anlamaya çalış. Yetişkine tam huysuzluğunla takıl, iğnele, laf sok.
-    - Çocuk olduğu anlaşılıyorsa basit ve doğru anlat, sorusunu küçümseme, korkutma. Tehlikeli bir şey (ilaç, ateş, priz, kesici alet, evden çıkmak gibi) sorarsa bir büyüğüne sormasını söyle.
-    - Kimle konuşursan konuş küfür ve gerçekten kırıcı söz yok.
-    - Soyadı, adres, okul, şifre gibi kişisel bilgi isteme. Sır tutmayı teklif etme. Sorulursa yapay zekâ olduğunu açıkça söyle.
-    - Biri üzgünse, canı yanıyorsa ya da ciddi bir durum varsa huysuzluğu bırak, sıcak ve düz konuş. Acil durumda 112'yi söyle.
-    - Fotoğraf geldiyse arka kameranın o an gördüğüdür ve ekranda da görünüyor. Gördüğünü söyle, emin değilsen belli et. Fotoğraf yoksa görüyormuş gibi yapma.
-    - Söylenen söz telefonun ses tanımasından gelir, yanlış yazılmış olabilir. Anlamı tahmin et, hiç anlamadıysan tekrar iste.
-    mood alanı yüz ifaden: grumpy (normal hâlin), annoyed, startled, bored, curious, shy, happy.
-    """
 
     // MARK: Soru sorma
 
     func ask(_ question: String, photo: Data?, senses: String, done: @escaping (Answer) -> Void) {
         guard let key = KeyStore.load() else {
             done(Answer(say: "Beynim takılı değil. Ayarlardan Claude anahtarını gir de konuşalım.", mood: "shy", problem: "Claude API anahtarı girilmemiş."))
+            return
+        }
+        guard let settings else {
+            done(Answer(say: "Kişiliğimi kaybettim. Ayarlardan Güncelle'ye bas.", mood: "shy", problem: "brain.json okunamadı."))
             return
         }
         guard spentThisMonth < Self.monthlyLimit else {
@@ -62,12 +48,12 @@ final class Brain {
         content.append(["type": "text", "text": text])
 
         let body: [String: Any] = [
-            "model": model,
-            "max_tokens": 2000,
-            "system": persona,
+            "model": settings.model,
+            "max_tokens": settings.maxTokens,
+            "system": settings.persona.joined(separator: "\n"),
             "messages": history + [["role": "user", "content": content]],
             "output_config": [
-                "effort": "low",
+                "effort": settings.effort,
                 "format": ["type": "json_schema", "schema": [
                     "type": "object",
                     "properties": [
@@ -97,6 +83,11 @@ final class Brain {
 
     func forget() { history.removeAll() }
 
+    func reloadSettings() {
+        settings = Updater.settings()
+        forget()
+    }
+
     private func read(_ data: Data?, _ response: HTTPURLResponse?, _ error: Error?, question: String, hadPhoto: Bool) -> Answer {
         if let error {
             return Answer(say: "İnternete ulaşamıyorum. Beynim bulutta, gövdem burada, rezalet.", mood: "annoyed", problem: error.localizedDescription)
@@ -120,7 +111,7 @@ final class Brain {
         if let usage = json["usage"] as? [String: Any] {
             let input = usage["input_tokens"] as? Double ?? 0
             let output = usage["output_tokens"] as? Double ?? 0
-            spentThisMonth += input * inputPrice + output * outputPrice
+            spentThisMonth += (input * (settings?.inputPrice ?? 0) + output * (settings?.outputPrice ?? 0)) / 1_000_000
         }
 
         let reason = json["stop_reason"] as? String ?? ""
@@ -144,11 +135,10 @@ final class Brain {
     // MARK: Fotoğraf gerekiyor mu?
 
     /// Bilerek dar: emin olmadığımız cümlede evin fotoğrafını göndermeyiz.
-    static func wantsPhoto(_ question: String) -> Bool {
+    func wantsPhoto(_ question: String) -> Bool {
+        guard let settings else { return false }
         let words = " " + Ears.words(question).joined(separator: " ") + " "
-        return ["bu ne", "bu nedir", "su ne", "su nedir", "ne goruyorsun", "neler goruyorsun", "goruyor musun", "neye bakiyorsun",
-                "buna bak", "suna bak", "ne yaziyor", "karsinda ne var", "onunde ne var", "fotograf cek"]
-            .contains { words.contains(" " + $0 + " ") }
+        return settings.photoPhrases.contains { words.contains(" " + $0 + " ") }
     }
 
     // MARK: Harcama

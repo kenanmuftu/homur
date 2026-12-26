@@ -50,6 +50,14 @@ Ne nereye gidiyor:
 - Sorduğun soru yazı olarak Claude'a gider. Telefonda cihaz içi Türkçe tanıma yoksa Konuş düğmesindeki ses yazıya çevrilmek için Apple'a gider.
 - "Bu ne?", "ne görüyorsun?" gibi bir şey dersen arka kameradan tek kare de Claude'a gider. Kare geçmişte tutulmaz.
 
+## Güncelleme
+
+`Homur/Web` içindeki yüz (`index.html`) ve karakter (`brain.json`) uygulamadan **Ayarlar > Güncelle** ile gelir, `.ipa` gerekmez. Swift dosyaları değişince Mac'ten yeniden yüklemek gerekir.
+
+- `brain.json` içindeki `version` her değişiklikte artar, `news` Homur'un güncellenince söyleyeceği laftır.
+- Yeni sayfa uygulamada olmayan bir şey istiyorsa `needs` artırılır. Eski uygulama o zaman güncellemeyi reddeder.
+- İndirilen yüz açılmazsa Homur paketteki yüzüne döner.
+
 ## Yüzü yeniden yüklemeden değiştirmek
 
 Mac ve iPhone aynı Wi-Fi'dayken:

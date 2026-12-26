@@ -3,7 +3,7 @@ import WebKit
 
 /// Yüz bir web sayfası (Web/index.html). Bu sınıf sayfayı gösterir ve iki yönlü köprüyü kurar:
 ///   Swift -> sayfa : window.homur.sense / state / reply / config
-///   sayfa -> Swift : webkit.messageHandlers.homur.postMessage({...})   say / hush / talk / wake / key / live / reload
+///   sayfa -> Swift : webkit.messageHandlers.homur.postMessage({...})   say / hush / talk / wake / key / update / ready / live / reload
 /// Claude anahtarı bu köprüden geçmez; yerel bir pencereden girilir.
 final class FaceController: UIViewController, WKScriptMessageHandler, WKNavigationDelegate {
     private let senses = Senses()
@@ -12,6 +12,11 @@ final class FaceController: UIViewController, WKScriptMessageHandler, WKNavigati
     private let brain = Brain()
     private var thinking = false
     private var brainNote: String?
+    private var updateNote: String?
+    private var updating = false
+    private var news: String?
+    private var pageAlive = false
+    private var loads = 0
     private var lastReport = SenseReport()
     private var web: WKWebView!
     private var pageReady = false
@@ -62,6 +67,8 @@ final class FaceController: UIViewController, WKScriptMessageHandler, WKNavigati
 
     private func loadPage() {
         pageReady = false
+        pageAlive = false
+        loads += 1
         if let text = UserDefaults.standard.string(forKey: liveKey), let url = URL(string: text) {
             web.load(URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 5))
         } else {
@@ -70,13 +77,22 @@ final class FaceController: UIViewController, WKScriptMessageHandler, WKNavigati
     }
 
     private func loadBundledPage() {
-        let bundle = Bundle.main
-        guard let page = bundle.url(forResource: "index", withExtension: "html")
-            ?? bundle.url(forResource: "index", withExtension: "html", subdirectory: "Web") else {
+        guard let page = Updater.file("index.html") else {
             web.loadHTMLString("<h1>index.html pakette yok</h1>", baseURL: nil)
             return
         }
         web.loadFileURL(page, allowingReadAccessTo: page.deletingLastPathComponent())
+        guard Updater.hasDownload else { return }
+        // İndirilen yüz kendine gelip "ready" demezse bozuktur: paketteki yüze dön.
+        let mine = loads
+        DispatchQueue.main.asyncAfter(deadline: .now() + 10) { [weak self] in
+            guard let self, self.loads == mine, !self.pageAlive, UIApplication.shared.applicationState == .active else { return }
+            Updater.discard()
+            self.news = nil
+            self.updateNote = "İndirilen sürüm açılmadı, paketteki yüze döndüm."
+            self.brain.reloadSettings()
+            self.loadPage()
+        }
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
@@ -117,6 +133,16 @@ final class FaceController: UIViewController, WKScriptMessageHandler, WKNavigati
         if body["talk"] != nil { talk() }
         if let on = body["wake"] as? Bool { setWake(on) }
         if body["key"] != nil { askForKey() }
+        if body["update"] != nil { update() }
+        if body["ready"] != nil {
+            pageAlive = true
+            if let news {
+                self.news = nil
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in
+                    self?.answer(.init(say: news, mood: "grumpy", problem: nil))
+                }
+            }
+        }
         if body["hush"] != nil { voice.hush(); relisten() }
         if body["reload"] != nil { pageNote = nil; loadPage() }
         if let live = body["live"] as? String {
@@ -184,7 +210,7 @@ final class FaceController: UIViewController, WKScriptMessageHandler, WKNavigati
             return
         }
         thinking = true
-        let photo = Brain.wantsPhoto(question) ? senses.photo() : nil
+        let photo = brain.wantsPhoto(question) ? senses.photo() : nil
         var shown: [String: Any] = ["s": "thinking", "text": question]
         if let photo { shown["photo"] = "data:image/jpeg;base64," + photo.base64EncodedString() }   // Claude'a giden karenin aynısı
         tell("state", shown)
@@ -222,9 +248,12 @@ final class FaceController: UIViewController, WKScriptMessageHandler, WKNavigati
             "spent": brain.spentThisMonth,
             "limit": Brain.monthlyLimit,
             "trace": Trace.text,
+            "face": brain.settings?.version ?? 0,
+            "model": brain.settings?.model ?? "?",
             "version": Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
         ]
         if let brainNote { config["note"] = brainNote }
+        if let updateNote { config["update"] = updateNote }
         tell("config", config)
     }
 
@@ -232,6 +261,33 @@ final class FaceController: UIViewController, WKScriptMessageHandler, WKNavigati
         guard pageReady, let data = try? JSONSerialization.data(withJSONObject: value),
               let json = String(data: data, encoding: .utf8) else { return }
         web.evaluateJavaScript("window.homur && window.homur.\(name) && window.homur.\(name)(\(json))", completionHandler: nil)
+    }
+
+    // MARK: Güncelleme
+
+    private func update() {
+        guard !updating, !thinking else { return }
+        updating = true
+        updateNote = "GitHub'a bakıyorum…"
+        sendConfig()
+        Task { @MainActor [weak self] in
+            let outcome = await Updater.update()
+            guard let self else { return }
+            self.updating = false
+            switch outcome {
+            case .updated(let news):
+                self.updateNote = "Güncellendi."
+                self.news = news ?? "Güncellendim. Eski hâlimi özleyeceksin."
+                self.ears.stop()
+                self.voice.hush()
+                self.brain.reloadSettings()
+                self.loadPage()
+            case .same: self.updateNote = "Zaten en yeni hâlimdeyim."
+            case .needsMac: self.updateNote = "Bu güncelleme için Mac'ten yeni .ipa yüklemen gerekiyor."
+            case .failed(let reason): self.updateNote = "Güncelleyemedim: \(reason)"
+            }
+            self.sendConfig()
+        }
     }
 
     // MARK: Anahtar
