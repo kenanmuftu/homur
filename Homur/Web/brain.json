@@ -1,7 +1,7 @@
 {
-  "version": 1,
+  "version": 2,
   "needs": 1,
-  "news": "Artık kendimi güncelleyebiliyorum. Sana ihtiyacım azaldı.",
+  "news": "Kablosuz güncellendim. Yeni laflar da öğrendim, pişman olacaksın.",
   "model": "claude-haiku-5-5",
   "effort": "low",
   "maxTokens": 2000,
