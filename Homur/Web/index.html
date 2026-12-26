@@ -65,7 +65,7 @@ body.sleep input[type=range]{accent-color:#fff3e2}
   <div class="row"><label for="g">Huysuzluk <input id="g" type="range" min="0" max="10" value="6"></label><button id="sb" hidden>Ayarlar</button><button id="tk" hidden>Konuş</button></div>
 </footer>
 <section id="sens" aria-label="Ayarlar" hidden>
-  <h2>Beyin</h2>
+  <h2 id="k0">Beyin</h2>
   <dl><dt>Claude anahtarı</dt><dd id="k1">–</dd><dt>Bu ay harcanan</dt><dd id="k2">–</dd></dl>
   <p id="k3"></p>
   <div id="kb"><button id="ky">Anahtarı gir</button><button id="wk" aria-pressed="false">Adını dinle: kapalı</button></div>
@@ -214,6 +214,7 @@ reply(o){
  last=performance.now();saidBored=false;set(M[o.mood]&&o.mood!=='sleep'?o.mood:'grumpy',Math.max(3500,o.say.length*75));utter(o.say,'reply');hold=performance.now()+o.say.length*75;
 },
 config(o){
+ if(o.version)$('k0').textContent='Beyin (sürüm '+o.version+')';
  $('k1').textContent=o.key?'kayıtlı':'yok';$('ky').textContent=o.key?'Anahtarı değiştir':'Anahtarı gir';
  $('k2').textContent='≈ '+o.spent.toFixed(2).replace('.',',')+' / '+o.limit+' $';$('k3').textContent=o.note||'';
  waking=!!o.wake;$('wk').textContent='Adını dinle: '+(waking?'açık':'kapalı');$('wk').setAttribute('aria-pressed',waking);

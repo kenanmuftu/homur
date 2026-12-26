@@ -15,7 +15,8 @@ final class Ears {
 
     private var recognizer = SFSpeechRecognizer(locale: Locale(identifier: "tr-TR"))
     private var useServer = false           // yalnızca Konuş düğmesinde, cihaz içi tanıma çalışmazsa
-    private let engine = AVAudioEngine()
+    private var engine: AVAudioEngine?     // her dinlemede yeni: çalma modunda açılan motorun mikrofonu 0 Hz kalıyor
+    private var retriedMic = false
     private var request: SFSpeechAudioBufferRecognitionRequest?
     private var task: SFSpeechRecognitionTask?
     private var session = 0                 // eski görevlerin geç gelen cevaplarını ayıklar
@@ -81,12 +82,22 @@ final class Ears {
             request.contextualStrings = ["Homur", "Hey Homur"]
             self.request = request
 
+            let engine = AVAudioEngine()        // kayıt modu açıldıktan SONRA oluşturulmalı
+            self.engine = engine
             let input = engine.inputNode
             let format = input.outputFormat(forBus: 0)
             guard format.sampleRate > 0, format.channelCount > 0 else {
-                fail(next, "Mikrofon ses vermiyor. iPhone Yansıtma açıksa kapat, telefonu eline al.")
+                guard retriedMic else {
+                    retriedMic = true
+                    state = next
+                    renew = Timer.scheduledTimer(withTimeInterval: 0.4, repeats: false) { [weak self] _ in self?.open(next) }
+                    return
+                }
+                retriedMic = false
+                fail(next, "Mikrofon ses vermiyor (\(Int(format.sampleRate)) Hz, \(format.channelCount) kanal).")
                 return
             }
+            retriedMic = false
             input.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in request.append(buffer) }
             engine.prepare()
             try engine.start()
@@ -120,8 +131,11 @@ final class Ears {
         session += 1
         silence?.invalidate()
         renew?.invalidate()
-        engine.inputNode.removeTap(onBus: 0)
-        if engine.isRunning { engine.stop() }
+        if let engine {
+            engine.inputNode.removeTap(onBus: 0)
+            engine.stop()
+        }
+        engine = nil
         request?.endAudio()
         task?.cancel()
         request = nil

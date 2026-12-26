@@ -213,7 +213,8 @@ final class FaceController: UIViewController, WKScriptMessageHandler, WKNavigati
             "key": KeyStore.load() != nil,
             "wake": UserDefaults.standard.bool(forKey: wakeKey),
             "spent": brain.spentThisMonth,
-            "limit": Brain.monthlyLimit
+            "limit": Brain.monthlyLimit,
+            "version": Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
         ]
         if let brainNote { config["note"] = brainNote }
         tell("config", config)
