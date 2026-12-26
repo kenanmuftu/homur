@@ -6,9 +6,8 @@ final class Voice: NSObject, AVSpeechSynthesizerDelegate {
 
     private let synth = AVSpeechSynthesizer()
     private var current: AVSpeechUtterance?
-    private lazy var turkish = AVSpeechSynthesisVoice.speechVoices()
-        .filter { $0.language == "tr-TR" }
-        .max { $0.quality.rawValue < $1.quality.rawValue }
+    private var turkish: AVSpeechSynthesisVoice?
+    var tone: BrainSettings.VoiceTone?
 
     var isSpeaking: Bool { current != nil }
 
@@ -18,11 +17,19 @@ final class Voice: NSObject, AVSpeechSynthesizerDelegate {
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio, options: .duckOthers)
     }
 
+    /// Telefona sonradan indirilen daha iyi sesi de yakala.
+    func refresh() {
+        turkish = AVSpeechSynthesisVoice.speechVoices()
+            .filter { $0.language == "tr-TR" }
+            .max { $0.quality.rawValue < $1.quality.rawValue }
+    }
+
     func say(_ text: String) {
+        if turkish == nil { refresh() }
         let line = AVSpeechUtterance(string: text)
         line.voice = turkish ?? AVSpeechSynthesisVoice(language: "tr-TR")
-        line.pitchMultiplier = 0.6
-        line.rate = AVSpeechUtteranceDefaultSpeechRate * 1.05
+        line.pitchMultiplier = min(2, max(0.5, tone?.pitch ?? 0.85))
+        line.rate = AVSpeechUtteranceDefaultSpeechRate * min(1.6, max(0.6, tone?.rate ?? 1))
         current = line
         synth.stopSpeaking(at: .immediate)
         synth.speak(line)

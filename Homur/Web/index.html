@@ -66,7 +66,7 @@ footer{padding:0 0 max(14px,env(safe-area-inset-bottom))}
 input[type=range]{flex:1;height:44px;accent-color:#3b120a}
 body.sleep input[type=range]{accent-color:#fff3e2}
 .only footer,.only #sens,.only h1,.only #snd{display:none}
-.only header{justify-content:flex-end}
+.only header{visibility:hidden}
 </style>
 <footer>
   <div id="acts" aria-label="Durumları dene"></div>
@@ -74,17 +74,18 @@ body.sleep input[type=range]{accent-color:#fff3e2}
 </footer>
 <section id="sens" aria-label="Ayarlar" hidden>
   <h2 id="k0">Beyin</h2>
-  <dl><dt>Claude anahtarı</dt><dd id="k1">–</dd><dt>Model</dt><dd id="k6">–</dd><dt>Bu ay harcanan</dt><dd id="k2">–</dd></dl>
+  <dl><dt>Claude anahtarı</dt><dd id="k1">–</dd><dt>Model</dt><dd id="k6">–</dd><dt>İnternet araması</dt><dd id="k7">–</dd><dt>Bu ay harcanan</dt><dd id="k2">–</dd></dl>
   <p id="k3"></p>
   <p id="k4"></p>
   <p id="k5"></p>
-  <div id="kb"><button id="up">Güncelle</button><button id="ky">Anahtarı gir</button><button id="wk" aria-pressed="false">Adını dinle: kapalı</button></div>
+  <div id="kb"><button id="up">Güncelle</button><button id="ky">Anahtarı gir</button><button id="ta">Arama anahtarı</button><button id="wk" aria-pressed="false">Adını dinle: kapalı</button></div>
   <h2>Sensörler</h2>
   <dl><dt>Yüzün (ön kamera)</dt><dd id="s1">–</dd><dt>Karşısı (LiDAR)</dt><dd id="s2">–</dd><dt>En yakın şey</dt><dd id="s3">–</dd><dt>Oda haritası</dt><dd id="s4">–</dd><dt>Takip</dt><dd id="s5">–</dd></dl>
   <p id="s6"></p>
   <label for="live">Yüzü Mac'ten canlı yükle</label>
   <input id="live" type="url" inputmode="url" autocapitalize="off" autocorrect="off" placeholder="macbook.local:8000">
   <div><button id="lv">Yükle</button><button id="rl">Yenile</button><button id="pk">Telefondaki yüz</button><button id="cl">Kapat</button></div>
+  <p style="margin:10px 0 0;font-size:13px">Hava verisi: Open-Meteo.com</p>
 </section>
 <script>
 {
@@ -156,9 +157,9 @@ $('acts').innerHTML=Object.keys(A).map((k,i)=>`<button id="a${i}">${k}</button>`
 Object.values(A).forEach((f,i)=>$('a'+i).addEventListener('click',f));
 
 const S=$('stage'),pt=e=>{const m=S.getScreenCTM().inverse(),q=new DOMPoint(e.clientX,e.clientY).matrixTransform(m);return[q.x,q.y]};
-let down=null;
+let down=null,press;
 const aim=e=>{const[x,y]=pt(e);look=[Math.max(-1,Math.min(1,x/170)),Math.max(-1,Math.min(1,y/190))];return[x,y]};
-S.addEventListener('pointerdown',e=>{const[x,y]=aim(e);try{S.setPointerCapture(e.pointerId)}catch(_){}held=true;pet=0;down={x,y,t:performance.now(),mv:0,lx:x,ly:y};last=down.t});
+S.addEventListener('pointerdown',e=>{const[x,y]=aim(e);try{S.setPointerCapture(e.pointerId)}catch(_){}held=true;pet=0;down={x,y,t:performance.now(),mv:0,lx:x,ly:y};last=down.t;clearTimeout(press);if(B.classList.contains('only'))press=setTimeout(()=>{if(down&&down.mv<25){down=null;held=false;solo(false);$('line').textContent='Al, düğmelerin.'}},1800)});
 S.addEventListener('pointermove',e=>{
  if(!held&&e.pointerType!=='mouse')return;
  const[x,y]=aim(e);if(mood!=='sleep'){last=performance.now();saidBored=false}
@@ -220,7 +221,7 @@ state(o){
  $('tk').textContent=busy==='listening'?'Vazgeç':busy?'Düşünüyor':'Konuş';$('tk').disabled=busy==='thinking';
  if(busy){
   if(was!==busy){set('curious');photo(o.photo)}
-  $('line').textContent=busy==='listening'?(o.text||'Dinliyorum…'):o.photo?'Dur, bakıyorum…':'Hmm…';
+  $('line').textContent=busy==='listening'?(o.text||'Dinliyorum…'):o.note||(o.photo?'Dur, bakıyorum…':'Hmm…');
  }else if(was==='listening'){set('grumpy');$('line').textContent=''}
 },
 reply(o){
@@ -230,7 +231,7 @@ reply(o){
 config(o){
  if(o.version)$('k0').textContent='Beyin (sürüm '+o.version+(o.face?'.'+o.face:'')+')';
  $('k1').textContent=o.key?'kayıtlı':'yok';$('ky').textContent=o.key?'Anahtarı değiştir':'Anahtarı gir';
- $('k2').textContent='≈ '+o.spent.toFixed(2).replace('.',',')+' / '+o.limit+' $';$('k3').textContent=o.note||'';$('k5').textContent=o.update||'';$('k6').textContent=(o.model||'–').replace('claude-','');$('k4').textContent=o.trace?'Son deneme: '+o.trace:'';
+ $('k2').textContent='≈ '+o.spent.toFixed(2).replace('.',',')+' / '+o.limit+' $';$('k3').textContent=o.note||'';$('k5').textContent=o.update||'';$('k7').textContent=o.search?'Tavily':'sadece Vikipedi';$('k6').textContent=(o.model||'–').replace('claude-','');$('k4').textContent=o.trace?'Son deneme: '+o.trace:'';
  waking=!!o.wake;$('wk').textContent='Adını dinle: '+(waking?'açık':'kapalı');$('wk').setAttribute('aria-pressed',waking);
 },
 sense(r){
@@ -255,7 +256,8 @@ if(app){$('sb').hidden=$('tk').hidden=false;$('sb').parentNode.style.justifyCont
 $('sb').addEventListener('click',()=>{$('sens').hidden=false});
 $('tk').addEventListener('click',()=>{if(!busy)$('line').textContent='Kulağımı açıyorum…';post({talk:1});setTimeout(()=>{if($('line').textContent==='Kulağımı açıyorum…')$('line').textContent='Kulağım açılmadı. Ayarlar\'a bak.'},6000)});
 $('up').addEventListener('click',()=>post({update:1}));
-$('ky').addEventListener('click',()=>post({key:1}));
+$('ky').addEventListener('click',()=>post({key:'claude'}));
+$('ta').addEventListener('click',()=>post({key:'tavily'}));
 $('wk').addEventListener('click',()=>post({wake:!waking}));
 $('cl').addEventListener('click',()=>{$('sens').hidden=true});
 $('rl').addEventListener('click',()=>post({reload:1}));
@@ -271,7 +273,10 @@ const save=()=>{try{localStorage.setItem('homur',JSON.stringify({g,sound}))}catc
 const paint=()=>{$('snd').textContent=sound?'Ses açık':'Ses kapalı';$('snd').setAttribute('aria-pressed',sound)};
 $('g').addEventListener('input',e=>{g=+e.target.value;last=performance.now();save()});
 $('snd').addEventListener('click',()=>{sound=!sound;if(!sound){if(app)post({hush:1});else try{speechSynthesis.cancel()}catch(e){}}paint();save()});
-$('solo').addEventListener('click',()=>{const o=B.classList.toggle('only');$('solo').textContent=o?'Düğmeleri göster':'Sadece yüz';$('solo').setAttribute('aria-pressed',o)});
+// Robota takılı mod: sadece yüz kalır, çıkmak için yüze 2 saniye basılı tutulur.
+const solo=on=>{B.classList.toggle('only',on);$('sens').hidden=true;try{localStorage.setItem('homur-solo',on?1:'')}catch(e){}};
+$('solo').addEventListener('click',()=>{solo(true);$('line').textContent=(app&&!waking?'Adını dinle kapalı, beni çağıramazsın. ':'')+'Düğmeler için yüzüme 2 saniye bas.';$('line').classList.add('long')});
+try{if(localStorage.getItem('homur-solo'))solo(true)}catch(e){}
 const hot=window.claude?.hot;
 hot?.snapshot?.(()=>({g,sound}));
 if(hot?.ready)hot.ready(start);else start(hot?.data);

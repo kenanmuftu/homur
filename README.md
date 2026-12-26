@@ -50,6 +50,12 @@ Ne nereye gidiyor:
 - Sorduğun soru yazı olarak Claude'a gider. Telefonda cihaz içi Türkçe tanıma yoksa Konuş düğmesindeki ses yazıya çevrilmek için Apple'a gider.
 - "Bu ne?", "ne görüyorsun?" gibi bir şey dersen arka kameradan tek kare de Claude'a gider. Kare geçmişte tutulmaz.
 
+## İnternet
+
+- Hava durumu: [Open-Meteo.com](https://open-meteo.com) (CC BY 4.0), anahtar istemez.
+- Web araması: [Tavily](https://tavily.com) ücretsiz planı. **Ayarlar > Arama anahtarı**. Anahtar yoksa ya da aylık hak bittiyse Vikipedi'ye bakar.
+- Arama kelimeleri bu servislere gider, sorunun tamamı ve fotoğraf gitmez.
+
 ## Güncelleme
 
 `Homur/Web` içindeki yüz (`index.html`) ve karakter (`brain.json`) uygulamadan **Ayarlar > Güncelle** ile gelir, `.ipa` gerekmez. Swift dosyaları değişince Mac'ten yeniden yüklemek gerekir.

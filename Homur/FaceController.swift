@@ -41,6 +41,11 @@ final class FaceController: UIViewController, WKScriptMessageHandler, WKNavigati
         view.addSubview(web)
 
         senses.onReport = { [weak self] report in self?.send(report) }
+        voice.tone = brain.settings?.voice
+        brain.onStep = { [weak self] tool in
+            Trace.mark(tool == "hava_durumu" ? "havaya baktı" : "internete baktı")
+            self?.tell("state", ["s": "thinking", "note": tool == "hava_durumu" ? "Camdan bakıyorum…" : "İnternete bakıyorum…"])
+        }
         voice.onDone = { [weak self] in self?.relisten() }
         ears.onState = { [weak self] state in self?.showEars(state) }
         ears.onPartial = { [weak self] text in self?.tell("state", ["s": "listening", "text": text]) }
@@ -54,7 +59,7 @@ final class FaceController: UIViewController, WKScriptMessageHandler, WKNavigati
 
         let center = NotificationCenter.default
         center.addObserver(self, selector: #selector(sleepEars), name: UIApplication.willResignActiveNotification, object: nil)
-        center.addObserver(self, selector: #selector(relisten), name: UIApplication.didBecomeActiveNotification, object: nil)
+        center.addObserver(self, selector: #selector(wakeUp), name: UIApplication.didBecomeActiveNotification, object: nil)
         loadPage()
     }
 
@@ -91,6 +96,7 @@ final class FaceController: UIViewController, WKScriptMessageHandler, WKNavigati
             self.news = nil
             self.updateNote = "İndirilen sürüm açılmadı, paketteki yüze döndüm."
             self.brain.reloadSettings()
+            self.voice.tone = self.brain.settings?.voice
             self.loadPage()
         }
     }
@@ -132,7 +138,7 @@ final class FaceController: UIViewController, WKScriptMessageHandler, WKNavigati
         }
         if body["talk"] != nil { talk() }
         if let on = body["wake"] as? Bool { setWake(on) }
-        if body["key"] != nil { askForKey() }
+        if let kind = body["key"] as? String { askForKey(kind == "tavily" ? .tavily : .claude) }
         if body["update"] != nil { update() }
         if body["ready"] != nil {
             pageAlive = true
@@ -204,6 +210,11 @@ final class FaceController: UIViewController, WKScriptMessageHandler, WKNavigati
 
     @objc private func sleepEars() { ears.stop() }
 
+    @objc private func wakeUp() {
+        voice.refresh()
+        relisten()
+    }
+
     private func think(about question: String) {
         guard !question.isEmpty else {
             answer(.init(say: "Ee? Çağırdın, susuyorsun.", mood: "bored", problem: nil))
@@ -244,6 +255,7 @@ final class FaceController: UIViewController, WKScriptMessageHandler, WKNavigati
     private func sendConfig() {
         var config: [String: Any] = [
             "key": KeyStore.load() != nil,
+            "search": KeyStore.load(.tavily) != nil,
             "wake": UserDefaults.standard.bool(forKey: wakeKey),
             "spent": brain.spentThisMonth,
             "limit": Brain.monthlyLimit,
@@ -281,6 +293,7 @@ final class FaceController: UIViewController, WKScriptMessageHandler, WKNavigati
                 self.ears.stop()
                 self.voice.hush()
                 self.brain.reloadSettings()
+                self.voice.tone = self.brain.settings?.voice
                 self.loadPage()
             case .same: self.updateNote = "Zaten en yeni hâlimdeyim."
             case .needsMac: self.updateNote = "Bu güncelleme için Mac'ten yeni .ipa yüklemen gerekiyor."
@@ -292,21 +305,21 @@ final class FaceController: UIViewController, WKScriptMessageHandler, WKNavigati
 
     // MARK: Anahtar
 
-    private func askForKey() {
+    private func askForKey(_ kind: KeyStore.Kind) {
         guard presentedViewController == nil else { return }
-        let box = UIAlertController(title: "Claude API anahtarı",
+        let box = UIAlertController(title: kind == .claude ? "Claude API anahtarı" : "Tavily arama anahtarı",
                                     message: "Yalnızca bu telefonun Keychain'inde saklanır.",
                                     preferredStyle: .alert)
         box.addTextField { field in
-            field.placeholder = "sk-ant-…"
+            field.placeholder = kind == .claude ? "sk-ant-…" : "tvly-…"
             field.isSecureTextEntry = true
             field.autocorrectionType = .no
             field.autocapitalizationType = .none
         }
         box.addAction(UIAlertAction(title: "Vazgeç", style: .cancel))
-        if KeyStore.load() != nil {
+        if KeyStore.load(kind) != nil {
             box.addAction(UIAlertAction(title: "Kayıtlı anahtarı sil", style: .destructive) { [weak self] _ in
-                KeyStore.delete()
+                KeyStore.delete(kind)
                 self?.brain.forget()
                 self?.sendConfig()
             })
@@ -314,7 +327,7 @@ final class FaceController: UIViewController, WKScriptMessageHandler, WKNavigati
         box.addAction(UIAlertAction(title: "Kaydet", style: .default) { [weak self, weak box] _ in
             let key = (box?.textFields?.first?.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             guard !key.isEmpty else { return }
-            let status = KeyStore.save(key)
+            let status = KeyStore.save(key, kind)
             self?.brainNote = status == errSecSuccess ? nil : "Anahtar kaydedilemedi (\(status))."
             self?.sendConfig()
         })

@@ -11,6 +11,8 @@ final class Brain {
 
     /// Model, fiyat ve karakter Web/brain.json'dan gelir. Adres ve harcama freni bilerek burada, kodda.
     private(set) var settings = Updater.settings()
+    private var tools = Updater.tools()
+    var onStep: ((String) -> Void)?     // internete bakarken ekranda yazacak söz
     static let monthlyLimit = 10.0              // dolar; telefondaki fren. Asıl limiti Claude Console'a da koy.
 
     private var history: [[String: Any]] = []
@@ -47,11 +49,18 @@ final class Brain {
         }
         content.append(["type": "text", "text": text])
 
-        let body: [String: Any] = [
+        round(1, key: key, settings: settings, messages: history + [["role": "user", "content": content]],
+              question: text, hadPhoto: photo != nil, done: done)
+    }
+
+    /// Bir tur: Claude'a sor. Araç isterse çalıştırıp sonucu geri ver ve yeniden sor. En çok 4 tur.
+    private func round(_ number: Int, key: String, settings: BrainSettings, messages: [[String: Any]],
+                       question: String, hadPhoto: Bool, done: @escaping (Answer) -> Void) {
+        var body: [String: Any] = [
             "model": settings.model,
             "max_tokens": settings.maxTokens,
             "system": settings.persona.joined(separator: "\n"),
-            "messages": history + [["role": "user", "content": content]],
+            "messages": messages,
             "output_config": [
                 "effort": settings.effort,
                 "format": ["type": "json_schema", "schema": [
@@ -65,6 +74,10 @@ final class Brain {
                 ] as [String: Any]] as [String: Any]
             ] as [String: Any]
         ]
+        if !tools.isEmpty {
+            body["tools"] = tools
+            if number >= 4 { body["tool_choice"] = ["type": "none"] }   // artık cevap ver
+        }
 
         var request = URLRequest(url: URL(string: "https://api.anthropic.com/v1/messages")!, timeoutInterval: 30)
         request.httpMethod = "POST"
@@ -76,7 +89,32 @@ final class Brain {
         URLSession.shared.dataTask(with: request) { [weak self] data, response, error in
             DispatchQueue.main.async {
                 guard let self else { return }
-                done(self.read(data, response as? HTTPURLResponse, error, question: text, hadPhoto: photo != nil))
+                let json = data.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any] ?? [:]
+                self.count(json)
+                let blocks = json["content"] as? [[String: Any]] ?? []
+                let calls = blocks.filter { $0["type"] as? String == "tool_use" }
+                guard json["stop_reason"] as? String == "tool_use", !calls.isEmpty, number < 4 else {
+                    done(self.read(json, response as? HTTPURLResponse, error, question: question, hadPhoto: hadPhoto))
+                    return
+                }
+                Task { @MainActor in
+                    var results: [[String: Any]] = []
+                    for call in calls.prefix(3) {
+                        let name = call["name"] as? String ?? ""
+                        self.onStep?(name)
+                        let found = await Lookup.run(name, call["input"] as? [String: Any] ?? [:])
+                        results.append(["type": "tool_result", "tool_use_id": call["id"] as? String ?? "",
+                                        "content": found.text, "is_error": found.failed])
+                    }
+                    // Her isteğe bir sonuç dönmek zorunlu.
+                    for call in calls.dropFirst(3) {
+                        results.append(["type": "tool_result", "tool_use_id": call["id"] as? String ?? "",
+                                        "content": "Bir seferde en çok üç arama.", "is_error": true])
+                    }
+                    self.round(number + 1, key: key, settings: settings,
+                               messages: messages + [["role": "assistant", "content": blocks], ["role": "user", "content": results]],
+                               question: question, hadPhoto: hadPhoto, done: done)
+                }
             }
         }.resume()
     }
@@ -85,14 +123,21 @@ final class Brain {
 
     func reloadSettings() {
         settings = Updater.settings()
+        tools = Updater.tools()
         forget()
     }
 
-    private func read(_ data: Data?, _ response: HTTPURLResponse?, _ error: Error?, question: String, hadPhoto: Bool) -> Answer {
+    private func count(_ json: [String: Any]) {
+        guard let usage = json["usage"] as? [String: Any] else { return }
+        let input = usage["input_tokens"] as? Double ?? 0
+        let output = usage["output_tokens"] as? Double ?? 0
+        spentThisMonth += (input * (settings?.inputPrice ?? 0) + output * (settings?.outputPrice ?? 0)) / 1_000_000
+    }
+
+    private func read(_ json: [String: Any], _ response: HTTPURLResponse?, _ error: Error?, question: String, hadPhoto: Bool) -> Answer {
         if let error {
             return Answer(say: "İnternete ulaşamıyorum. Beynim bulutta, gövdem burada, rezalet.", mood: "annoyed", problem: error.localizedDescription)
         }
-        let json = data.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any] ?? [:]
         let status = response?.statusCode ?? 0
 
         guard status == 200 else {
@@ -106,12 +151,6 @@ final class Brain {
                 say = detail.contains("credit balance") ? "Param bitmiş. Claude hesabına bakiye yükle." : "Kafam karıştı. Ayarlarda hatayı yazdım."
             }
             return Answer(say: say, mood: "annoyed", problem: "Claude \(status): \(detail)")
-        }
-
-        if let usage = json["usage"] as? [String: Any] {
-            let input = usage["input_tokens"] as? Double ?? 0
-            let output = usage["output_tokens"] as? Double ?? 0
-            spentThisMonth += (input * (settings?.inputPrice ?? 0) + output * (settings?.outputPrice ?? 0)) / 1_000_000
         }
 
         let reason = json["stop_reason"] as? String ?? ""
@@ -154,16 +193,21 @@ final class Brain {
     }
 }
 
-/// Claude anahtarı yalnızca bu telefonun Keychain'inde durur. Yüz sayfası anahtarı hiç görmez.
+/// Anahtarlar yalnızca bu telefonun Keychain'inde durur. Yüz sayfası onları hiç görmez.
 enum KeyStore {
-    private static let query: [String: Any] = [
-        kSecClass as String: kSecClassGenericPassword,
-        kSecAttrService as String: "homur.claude",
-        kSecAttrAccount as String: "api-key"
-    ]
+    enum Kind: String {
+        case claude = "homur.claude"
+        case tavily = "homur.tavily"
+    }
 
-    static func load() -> String? {
-        var search = query
+    private static func query(_ kind: Kind) -> [String: Any] {
+        [kSecClass as String: kSecClassGenericPassword,
+         kSecAttrService as String: kind.rawValue,
+         kSecAttrAccount as String: "api-key"]
+    }
+
+    static func load(_ kind: Kind = .claude) -> String? {
+        var search = query(kind)
         search[kSecReturnData as String] = true
         var found: CFTypeRef?
         guard SecItemCopyMatching(search as CFDictionary, &found) == errSecSuccess, let data = found as? Data else { return nil }
@@ -171,13 +215,13 @@ enum KeyStore {
     }
 
     @discardableResult
-    static func save(_ key: String) -> OSStatus {
-        SecItemDelete(query as CFDictionary)
-        var item = query
+    static func save(_ key: String, _ kind: Kind) -> OSStatus {
+        SecItemDelete(query(kind) as CFDictionary)
+        var item = query(kind)
         item[kSecValueData as String] = Data(key.utf8)
         item[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
         return SecItemAdd(item as CFDictionary, nil)
     }
 
-    static func delete() { SecItemDelete(query as CFDictionary) }
+    static func delete(_ kind: Kind) { SecItemDelete(query(kind) as CFDictionary) }
 }

@@ -12,6 +12,12 @@ struct BrainSettings: Decodable {
     var outputPrice: Double
     var photoPhrases: [String]
     var persona: [String]
+    var voice: VoiceTone?
+
+    struct VoiceTone: Decodable {
+        var pitch: Float    // 1 = doğal, küçüldükçe kalın
+        var rate: Float     // 1 = normal hız
+    }
 }
 
 /// Homur'un yüzünü ve karakterini kendi GitHub deposundan indirir. Claude anahtarı bu trafiğe hiç girmez.
@@ -24,7 +30,7 @@ enum Updater {
     }
 
     /// Sayfa ile uygulama arasındaki köprünün sürümü. Köprüye yeni bir şey eklenince artar.
-    static let bridge = 1
+    static let bridge = 2
     private static let repo = "kenanmuftu/homur"
     private static let names = ["index.html", "brain.json"]
     private static let shaKey = "faceCommit", buildKey = "faceBuild"
@@ -50,6 +56,13 @@ enum Updater {
     static func settings() -> BrainSettings? {
         guard let url = file("brain.json"), let data = try? Data(contentsOf: url) else { return nil }
         return try? JSONDecoder().decode(BrainSettings.self, from: data)
+    }
+
+    /// Claude'a verilecek araç tarifleri. Bilmediğimiz bir araç adı gelirse Lookup reddeder.
+    static func tools() -> [[String: Any]] {
+        guard let url = file("brain.json"), let data = try? Data(contentsOf: url),
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return [] }
+        return json["tools"] as? [[String: Any]] ?? []
     }
 
     static func discard() {
