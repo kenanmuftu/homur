@@ -238,7 +238,7 @@ sense(r){
 }};
 if(app){$('sb').hidden=$('tk').hidden=false;$('sb').parentNode.style.justifyContent='flex-end';$('kb').after($('g').parentNode);try{$('live').value=localStorage.getItem('homur-live')||''}catch(e){}}
 $('sb').addEventListener('click',()=>{$('sens').hidden=false});
-$('tk').addEventListener('click',()=>post({talk:1}));
+$('tk').addEventListener('click',()=>{if(!busy)$('line').textContent='Kulağımı açıyorum…';post({talk:1})});
 $('ky').addEventListener('click',()=>post({key:1}));
 $('wk').addEventListener('click',()=>post({wake:!waking}));
 $('cl').addEventListener('click',()=>{$('sens').hidden=true});

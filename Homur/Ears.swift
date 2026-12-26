@@ -9,10 +9,12 @@ final class Ears {
     var onPartial: ((String) -> Void)?
     var onQuestion: ((String) -> Void)?     // boş metin: kimse bir şey demedi
     var onNote: ((String?) -> Void)?
+    var onFail: ((String) -> Void)?         // Konuş'a basıldı ama dinleyemedik
 
     private(set) var state = State.idle { didSet { if state != oldValue { onState?(state) } } }
 
-    private let recognizer = SFSpeechRecognizer(locale: Locale(identifier: "tr-TR"))
+    private var recognizer = SFSpeechRecognizer(locale: Locale(identifier: "tr-TR"))
+    private var useServer = false           // yalnızca Konuş düğmesinde, cihaz içi tanıma çalışmazsa
     private let engine = AVAudioEngine()
     private var request: SFSpeechAudioBufferRecognitionRequest?
     private var task: SFSpeechRecognitionTask?
@@ -49,6 +51,7 @@ final class Ears {
     /// Hemen soruyu dinle (Konuş düğmesi).
     func listen() {
         calledByName = false
+        useServer = false
         open(.listening)
     }
 
@@ -61,9 +64,10 @@ final class Ears {
 
     private func open(_ next: State) {
         close()
+        // İzin verilmeden önce oluşan tanıyıcı "kullanılamaz" kalabiliyor; tazele.
+        if recognizer?.isAvailable != true { recognizer = SFSpeechRecognizer(locale: Locale(identifier: "tr-TR")) }
         guard let recognizer, recognizer.isAvailable else {
-            onNote?("Türkçe ses tanıma şu an kullanılamıyor.")
-            state = .idle
+            fail(next, "Türkçe ses tanıma kullanılamıyor. Telefonda Ayarlar > Genel > Klavye > Dikte açık mı?")
             return
         }
         do {
@@ -73,15 +77,14 @@ final class Ears {
 
             let request = SFSpeechAudioBufferRecognitionRequest()
             request.shouldReportPartialResults = true
-            request.requiresOnDeviceRecognition = recognizer.supportsOnDeviceRecognition
+            request.requiresOnDeviceRecognition = next == .waiting || (recognizer.supportsOnDeviceRecognition && !useServer)
             request.contextualStrings = ["Homur", "Hey Homur"]
             self.request = request
 
             let input = engine.inputNode
             let format = input.outputFormat(forBus: 0)
             guard format.sampleRate > 0, format.channelCount > 0 else {
-                onNote?("Mikrofon hazır değil.")
-                state = .idle
+                fail(next, "Mikrofon ses vermiyor. iPhone Yansıtma açıksa kapat, telefonu eline al.")
                 return
             }
             input.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in request.append(buffer) }
@@ -93,7 +96,8 @@ final class Ears {
             task = recognizer.recognitionTask(with: request) { [weak self] result, error in
                 let text = result?.bestTranscription.formattedString
                 let ended = error != nil || (result?.isFinal ?? false)
-                DispatchQueue.main.async { self?.heard(text, ended: ended, session: mine) }
+                let problem = error?.localizedDescription
+                DispatchQueue.main.async { self?.heard(text, ended: ended, problem: problem, session: mine) }
             }
             question = ""
             state = next
@@ -103,10 +107,13 @@ final class Ears {
                 renew = Timer.scheduledTimer(withTimeInterval: 50, repeats: false) { [weak self] _ in self?.wait() }
             }
         } catch {
-            close()
-            state = .idle
-            onNote?("Mikrofon açılamadı: \(error.localizedDescription)")
+            fail(next, "Mikrofon açılamadı: \(error.localizedDescription)")
         }
+    }
+
+    private func fail(_ wanted: State, _ reason: String) {
+        stop()
+        if wanted == .listening { onFail?(reason) } else { onNote?(reason) }
     }
 
     private func close() {
@@ -121,7 +128,7 @@ final class Ears {
         task = nil
     }
 
-    private func heard(_ text: String?, ended: Bool, session mine: Int) {
+    private func heard(_ text: String?, ended: Bool, problem: String?, session mine: Int) {
         guard mine == session else { return }
         if let text, !text.isEmpty {
             failures = 0
@@ -142,6 +149,15 @@ final class Ears {
         }
         guard ended else { return }
         if state == .listening {
+            if question.isEmpty, let problem {
+                if !calledByName && !useServer {
+                    useServer = true
+                    open(.listening)
+                } else {
+                    fail(.listening, "Ses tanıma hatası: \(problem)")
+                }
+                return
+            }
             finish()
         } else if state == .waiting {
             failures += 1

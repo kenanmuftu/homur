@@ -40,6 +40,9 @@ final class FaceController: UIViewController, WKScriptMessageHandler, WKNavigati
         ears.onState = { [weak self] state in self?.showEars(state) }
         ears.onPartial = { [weak self] text in self?.tell("state", ["s": "listening", "text": text]) }
         ears.onQuestion = { [weak self] question in self?.think(about: question) }
+        ears.onFail = { [weak self] reason in
+            self?.answer(.init(say: "Seni duyamıyorum. Sebebini Ayarlar'a yazdım.", mood: "annoyed", problem: reason))
+        }
         ears.onNote = { [weak self] note in self?.brainNote = note; self?.sendConfig() }
 
         let center = NotificationCenter.default
