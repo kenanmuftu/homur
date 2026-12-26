@@ -185,7 +185,9 @@ final class FaceController: UIViewController, WKScriptMessageHandler, WKNavigati
         }
         thinking = true
         let photo = Brain.wantsPhoto(question) ? senses.photo() : nil
-        tell("state", ["s": "thinking", "text": question, "photo": photo != nil])
+        var shown: [String: Any] = ["s": "thinking", "text": question]
+        if let photo { shown["photo"] = "data:image/jpeg;base64," + photo.base64EncodedString() }   // Claude'a giden karenin aynısı
+        tell("state", shown)
 
         var facts: [String] = []
         if let face = lastReport.face { facts.append("Karşındaki kişi \(Int(face.d * 100)) cm uzakta") }

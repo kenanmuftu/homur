@@ -41,6 +41,14 @@ h1{font-size:24px;line-height:1.05;margin:0 auto 0 0}
   <g id="face"></g>
 </svg>
 <style>
+#ph{align-self:center;height:min(30vh,250px);min-height:0;padding:8px 8px 26px;margin:0 0 8px;border-radius:6px;background:#fff;transform:rotate(-3deg);position:relative}
+#ph img{height:100%;width:auto;display:block;border-radius:2px}
+#ph span{position:absolute;inset:auto 0 3px;text-align:center;font-size:14px;line-height:1.3}
+#ph.big{position:fixed;inset:0;height:100%;width:100%;margin:0;padding:max(60px,env(safe-area-inset-top)) 12px max(50px,env(safe-area-inset-bottom));transform:none;border-radius:0;background:#3b120a;color:#fff3e2;z-index:3}
+#ph.big img{width:100%;object-fit:contain}#ph.big span{bottom:max(18px,env(safe-area-inset-bottom))}
+</style>
+<button id="ph" hidden><img alt="Homur'un az önce çektiği fotoğraf"><span>Homur'un gördüğü</span></button>
+<style>
 footer{padding:0 0 max(14px,env(safe-area-inset-bottom))}
 #acts{display:flex;gap:8px;overflow-x:auto;padding:6px 16px 10px;scrollbar-width:none}
 #acts::-webkit-scrollbar{display:none}
@@ -83,7 +91,7 @@ const $=i=>document.getElementById(i), B=document.body, still=matchMedia('(prefe
 const L={
  wake:["Hah, geldik yine. Beş dakika uyutmadın.","Uyanığım, uyanığım. Bağırma.","Rüyamda priz görüyordum. Mahvettin.","Ne var? Yangın mı var?","İnşallah önemli bir şeydir."],
  poke:["Dürtme.","Bir daha yap da göreyim.","Düğme miyim ben?","Ay! İnsan önce bir seslenir.","Tamam, anladık, parmağın var.","Şikâyet kutusu dolu, sonra gel.","Yapma şunu, cilam çizilecek.","Bunu not ettim."],
- many:["Yeter ama! Sayıyorum ha.","Senin işin gücün yok mu?","Tekerim olsa üstünden geçerdim.","Bak hâlâ dürtüyor. Hâlâ!"],
+ many:["Yeter ama! Sayıyorum ha.","Senin işin gücün yok mu?","Tekerim olsa çoktan kaçmıştım.","Bak hâlâ dürtüyor. Hâlâ!"],
  eye:["Gözüme sokma parmağını!","Aaa, gözüm! Bir tek o çalışıyordu.","Bak, şimdi yarım görüyorum seni."],
  pet:["Devam et. Yani… istersen.","Hoşuma gitmedi. Biraz sola.","Kimseye anlatma bunu.","Hmm. Fena değil. Şımarma ama."],
  bored:["Sıkıldım. Duyan var mı?","Duvarı saydım. Bir tane.","Ben de burada süs gibi duruyorum.","Gitti. Kesin gitti.","Of. Of ki ne of."],
@@ -178,7 +186,7 @@ const frame=t=>{
  if(!held&&t>nextIdle&&!still){idle=mood==='bored'?[Math.random()*1.4-.7,-.6]:[Math.random()*1.2-.6,Math.random()*.7-.3];nextIdle=t+900+Math.random()*2400}
  if(t>nextBlink){blink=t+130;nextBlink=t+2200+Math.random()*3600}
  const q=M[mood],k=still?1:.2,gr=.35+g*.11,sour=v=>v>0?v*gr:v;
- const tgt=busy==='thinking'?[.55,-.85]:held?look:seen&&mood!=='sleep'?faceAt:quiet<1600?look:mood==='shy'?[.8,.35]:idle;
+ const tgt=busy==='thinking'?($('ph').hidden?[.55,-.85]:[0,1]):held?look:seen&&mood!=='sleep'?faceAt:quiet<1600?look:mood==='shy'?[.8,.35]:idle;
  c.lid=mix(c.lid,q.lid,k);c.tilt=mix(c.tilt,sour(q.tilt),k);c.low=mix(c.low,q.low,k);c.b0=mix(c.b0,q.by[0],k);c.b1=mix(c.b1,q.by[1],k);
  c.ba=mix(c.ba,sour(q.ba),k);c.p=mix(c.p,q.p,k);c.m=mix(c.m,q.m<0?q.m*gr:q.m,k);
  c.x=mix(c.x,tgt[0],still?1:.24);c.y=mix(c.y,tgt[1],still?1:.24);
@@ -200,18 +208,22 @@ const frame=t=>{
 // iOS uygulaması saniyede ~15 kez burayı çağırır. Alanlar: Senses.swift içindeki SenseReport.
 let waking=false;
 const cm=v=>v==null?'–':Math.round(v*100)+' cm';
+let gone;
+const photo=src=>{clearTimeout(gone);const b=$('ph'),i=b.firstChild;b.classList.remove('big');if(src){i.src=src;b.hidden=false}else{b.hidden=true;i.removeAttribute('src')}};
+const fade=ms=>{clearTimeout(gone);gone=setTimeout(()=>{if($('ph').classList.contains('big'))fade(5000);else photo()},ms)};
+$('ph').addEventListener('click',()=>{const o=$('ph').classList.toggle('big');$('ph').lastChild.textContent=o?'Kapatmak için dokun':"Homur'un gördüğü"});
 window.homur={
 // s: idle, waiting (adını bekliyor), listening, thinking
 state(o){
  const was=busy;busy=o.s==='listening'||o.s==='thinking'?o.s:'';
  $('tk').textContent=busy==='listening'?'Vazgeç':busy?'Düşünüyor':'Konuş';$('tk').disabled=busy==='thinking';
  if(busy){
-  if(was!==busy)set('curious');
+  if(was!==busy){set('curious');photo(o.photo)}
   $('line').textContent=busy==='listening'?(o.text||'Dinliyorum…'):o.photo?'Dur, bakıyorum…':'Hmm…';
  }else if(was==='listening'){set('grumpy');$('line').textContent=''}
 },
 reply(o){
- busy='';$('tk').textContent='Konuş';$('tk').disabled=false;
+ busy='';fade(Math.max(12000,o.say.length*75+6000));$('tk').textContent='Konuş';$('tk').disabled=false;
  last=performance.now();saidBored=false;set(M[o.mood]&&o.mood!=='sleep'?o.mood:'grumpy',Math.max(3500,o.say.length*75));utter(o.say,'reply');hold=performance.now()+o.say.length*75;
 },
 config(o){

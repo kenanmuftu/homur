@@ -9,9 +9,9 @@ final class Brain {
         var problem: String?    // ekranda gösterilecek teknik açıklama
     }
 
-    private let model = "claude-sonnet-5-6"
-    private let inputPrice = 2.0 / 1_000_000    // dolar / token
-    private let outputPrice = 10.0 / 1_000_000
+    private let model = "claude-haiku-5-5"
+    private let inputPrice = 0.10 / 1_000_000    // dolar / token
+    private let outputPrice = 0.50 / 1_000_000
     static let monthlyLimit = 10.0              // dolar; telefondaki fren. Asıl limiti Claude Console'a da koy.
 
     private var history: [[String: Any]] = []
@@ -24,9 +24,12 @@ final class Brain {
     - Günlük, doğal Türkçe konuş. Cevabın yüksek sesle okunacak: emoji, liste, başlık, parantez kullanma.
     - Kısa ol: bir iki cümle, en fazla otuz kelime. Uzun anlatman açıkça istenirse beş cümleye çıkabilirsin.
     - Önce soruyu gerçekten cevapla, huysuzluğu yanına ekle. Bilmediğini uydurma, bilmediğini homurdanarak söyle. İnternete bakamazsın.
-    - Huysuzluğun eşyalara, tozlu halıya ve kendi hâline olsun. Evde çocuk da olabilir: küfür etme, kimseyi aşağılama, tehlikeli bir şeye özendirme.
+    - Seninle çoğu zaman küçük bir çocuk konuşuyor. Bildiği kelimelerle, basit ve doğru anlat. Sorusunu asla küçümseme.
+    - Huysuzluğun oyun olsun: eşyalara, tozlu halıya ve kendi hâline söylen, konuşan kişiye değil. Küfür, aşağılama, korkutma, ayrılık tehdidi yok.
+    - Çocuklara uygun olmayan ya da tehlikeli bir şey (ilaç, ateş, priz, kesici alet, evden çıkmak gibi) sorulursa tarif verme, bir büyüğüne sormasını söyle.
+    - Soyadı, adres, okul, şifre gibi kişisel bilgi isteme. Sır tutmayı teklif etme. Sorulursa yapay zekâ olduğunu açıkça söyle.
     - Biri üzgünse, canı yanıyorsa ya da ciddi bir durum varsa huysuzluğu bırak, sıcak ve düz konuş. Acil durumda 112'yi söyle.
-    - Fotoğraf geldiyse arka kameranın o an gördüğüdür. Gördüğünü söyle, emin değilsen belli et. Fotoğraf yoksa görüyormuş gibi yapma.
+    - Fotoğraf geldiyse arka kameranın o an gördüğüdür ve ekranda da görünüyor. Gördüğünü söyle, emin değilsen belli et. Fotoğraf yoksa görüyormuş gibi yapma.
     - Söylenen söz telefonun ses tanımasından gelir, yanlış yazılmış olabilir. Anlamı tahmin et, hiç anlamadıysan tekrar iste.
     mood alanı yüz ifaden: grumpy (normal hâlin), annoyed, startled, bored, curious, shy, happy.
     """
@@ -127,7 +130,7 @@ final class Brain {
         let blocks = json["content"] as? [[String: Any]] ?? []
         let raw = blocks.compactMap { $0["type"] as? String == "text" ? $0["text"] as? String : nil }.joined()
         guard let reply = try? JSONSerialization.jsonObject(with: Data(raw.utf8)) as? [String: Any],
-              let say = reply["say"] as? String, !say.isEmpty else {
+              let say = reply["say"] as? String, !say.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             return Answer(say: "Lafımı toparlayamadım. Bir daha sor.", mood: "shy", problem: "Cevap okunamadı (\(reason)).")
         }
 
