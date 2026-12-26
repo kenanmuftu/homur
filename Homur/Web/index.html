@@ -68,6 +68,7 @@ body.sleep input[type=range]{accent-color:#fff3e2}
   <h2 id="k0">Beyin</h2>
   <dl><dt>Claude anahtarı</dt><dd id="k1">–</dd><dt>Bu ay harcanan</dt><dd id="k2">–</dd></dl>
   <p id="k3"></p>
+  <p id="k4"></p>
   <div id="kb"><button id="ky">Anahtarı gir</button><button id="wk" aria-pressed="false">Adını dinle: kapalı</button></div>
   <h2>Sensörler</h2>
   <dl><dt>Yüzün (ön kamera)</dt><dd id="s1">–</dd><dt>Karşısı (LiDAR)</dt><dd id="s2">–</dd><dt>En yakın şey</dt><dd id="s3">–</dd><dt>Oda haritası</dt><dd id="s4">–</dd><dt>Takip</dt><dd id="s5">–</dd></dl>
@@ -216,7 +217,7 @@ reply(o){
 config(o){
  if(o.version)$('k0').textContent='Beyin (sürüm '+o.version+')';
  $('k1').textContent=o.key?'kayıtlı':'yok';$('ky').textContent=o.key?'Anahtarı değiştir':'Anahtarı gir';
- $('k2').textContent='≈ '+o.spent.toFixed(2).replace('.',',')+' / '+o.limit+' $';$('k3').textContent=o.note||'';
+ $('k2').textContent='≈ '+o.spent.toFixed(2).replace('.',',')+' / '+o.limit+' $';$('k3').textContent=o.note||'';$('k4').textContent=o.trace?'Son deneme: '+o.trace:'';
  waking=!!o.wake;$('wk').textContent='Adını dinle: '+(waking?'açık':'kapalı');$('wk').setAttribute('aria-pressed',waking);
 },
 sense(r){
@@ -239,7 +240,7 @@ sense(r){
 }};
 if(app){$('sb').hidden=$('tk').hidden=false;$('sb').parentNode.style.justifyContent='flex-end';$('kb').after($('g').parentNode);try{$('live').value=localStorage.getItem('homur-live')||''}catch(e){}}
 $('sb').addEventListener('click',()=>{$('sens').hidden=false});
-$('tk').addEventListener('click',()=>{if(!busy)$('line').textContent='Kulağımı açıyorum…';post({talk:1})});
+$('tk').addEventListener('click',()=>{if(!busy)$('line').textContent='Kulağımı açıyorum…';post({talk:1});setTimeout(()=>{if($('line').textContent==='Kulağımı açıyorum…')$('line').textContent='Kulağım açılmadı. Ayarlar\'a bak.'},6000)});
 $('ky').addEventListener('click',()=>post({key:1}));
 $('wk').addEventListener('click',()=>post({wake:!waking}));
 $('cl').addEventListener('click',()=>{$('sens').hidden=true});

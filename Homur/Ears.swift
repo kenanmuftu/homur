@@ -75,6 +75,7 @@ final class Ears {
             let audio = AVAudioSession.sharedInstance()
             try audio.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker, .duckOthers])
             try audio.setActive(true)
+            if next == .listening { Trace.mark("ses modu") }
 
             let request = SFSpeechAudioBufferRecognitionRequest()
             request.shouldReportPartialResults = true
@@ -98,6 +99,7 @@ final class Ears {
                 return
             }
             retriedMic = false
+            if next == .listening { Trace.mark("mikrofon \(Int(format.sampleRate)) Hz") }
             input.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in request.append(buffer) }
             engine.prepare()
             try engine.start()
@@ -111,6 +113,7 @@ final class Ears {
                 DispatchQueue.main.async { self?.heard(text, ended: ended, problem: problem, session: mine) }
             }
             question = ""
+            if next == .listening { Trace.mark(useServer ? "dinliyor (Apple sunucusu)" : "dinliyor") }
             state = next
             if next == .listening {
                 armSilence(6)
@@ -164,6 +167,7 @@ final class Ears {
         guard ended else { return }
         if state == .listening {
             if question.isEmpty, let problem {
+                Trace.mark("tanıma hatası: \(problem)")
                 if !calledByName && !useServer {
                     useServer = true
                     open(.listening)
@@ -192,6 +196,7 @@ final class Ears {
 
     private func finish() {
         let asked = question.trimmingCharacters(in: .whitespacesAndNewlines)
+        Trace.mark(asked.isEmpty ? "söz duyulmadı" : "\(asked.count) harf duyuldu")
         stop()
         onQuestion?(asked)
     }
@@ -221,5 +226,19 @@ final class Ears {
         if other.starts(with: name) && other.count <= 7 { return true }     // homurr, homura
         guard other.count == name.count else { return false }
         return zip(name, other).filter { $0 != $1 }.count <= 1              // hamur, komur, humur
+    }
+}
+
+/// Son dinleme denemesinin adımları. Uygulama kapansa da kalır; söylenen sözler buraya yazılmaz.
+enum Trace {
+    static var onChange: (() -> Void)?
+    static var text: String { UserDefaults.standard.string(forKey: "trace") ?? "" }
+
+    static func begin(_ step: String) { write(step) }
+    static func mark(_ step: String) { write(text + " › " + step) }
+
+    private static func write(_ value: String) {
+        UserDefaults.standard.set(String(value.suffix(600)), forKey: "trace")
+        onChange?()
     }
 }

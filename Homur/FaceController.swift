@@ -40,7 +40,9 @@ final class FaceController: UIViewController, WKScriptMessageHandler, WKNavigati
         ears.onState = { [weak self] state in self?.showEars(state) }
         ears.onPartial = { [weak self] text in self?.tell("state", ["s": "listening", "text": text]) }
         ears.onQuestion = { [weak self] question in self?.think(about: question) }
+        Trace.onChange = { [weak self] in self?.sendConfig() }
         ears.onFail = { [weak self] reason in
+            Trace.mark(reason)
             self?.answer(.init(say: "Seni duyamıyorum. Sebebini Ayarlar'a yazdım.", mood: "annoyed", problem: reason))
         }
         ears.onNote = { [weak self] note in self?.brainNote = note; self?.sendConfig() }
@@ -135,8 +137,10 @@ final class FaceController: UIViewController, WKScriptMessageHandler, WKNavigati
     private func talk() {
         if ears.state == .listening { ears.stop(); relisten(); return }   // ikinci basış vazgeçirir
         guard !thinking else { return }
+        Trace.begin("düğme")
         Ears.askPermission { [weak self] allowed in
             guard let self else { return }
+            Trace.mark(allowed ? "izin var" : "izin yok")
             guard allowed else {
                 self.brainNote = "Mikrofon ya da konuşma tanıma izni yok. Ayarlar'da Homur'a izin ver."
                 self.sendConfig()
@@ -187,6 +191,7 @@ final class FaceController: UIViewController, WKScriptMessageHandler, WKNavigati
         if let face = lastReport.face { facts.append("Karşındaki kişi \(Int(face.d * 100)) cm uzakta") }
         if let near = lastReport.near { facts.append("arkandaki en yakın şey \(Int(near * 100)) cm") }
         brain.ask(question, photo: photo, senses: facts.joined(separator: ", ")) { [weak self] result in
+            Trace.mark(result.problem ?? "cevap geldi")
             self?.thinking = false
             self?.answer(result)
         }
@@ -214,6 +219,7 @@ final class FaceController: UIViewController, WKScriptMessageHandler, WKNavigati
             "wake": UserDefaults.standard.bool(forKey: wakeKey),
             "spent": brain.spentThisMonth,
             "limit": Brain.monthlyLimit,
+            "trace": Trace.text,
             "version": Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
         ]
         if let brainNote { config["note"] = brainNote }
